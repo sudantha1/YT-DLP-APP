@@ -7,6 +7,7 @@ import com.ytdlp.app.model.VideoMeta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 
 object YtdlpEngine {
 
@@ -52,6 +53,7 @@ object YtdlpEngine {
                         VideoFormatItem(
                             formatId = formatId,
                             ext = ext,
+                            width = obj.optInt("width", 0),
                             height = obj.optInt("height", 0),
                             fps = obj.optInt("fps", 0),
                             vcodec = vcodec,
@@ -66,7 +68,7 @@ object YtdlpEngine {
             val sortedFormats = parsedFormats
                 .sortedWith(
                     compareByDescending<VideoFormatItem> { it.isVideo }
-                        .thenByDescending { it.height }
+                        .thenByDescending { minOf(it.width.takeIf { w -> w > 0 } ?: it.height, it.height) }
                         .thenByDescending { it.fileSizeBytes }
                 )
 
@@ -78,6 +80,44 @@ object YtdlpEngine {
                 thumbnail = json.optString("thumbnail", ""),
                 formats = sortedFormats
             )
+        }
+    }
+
+    suspend fun download(
+        url: String,
+        formatSpec: String,
+        isAudioOnly: Boolean,
+        outputDir: File,
+        processId: String,
+        onProgress: (progress: Float, etaInSeconds: Long, line: String) -> Unit
+    ): Result<File?> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!outputDir.exists()) outputDir.mkdirs()
+
+            val outputTemplate = File(outputDir, "%(title).80B [%(id)s].%(ext)s").absolutePath
+            val request = YoutubeDLRequest(url.trim()).apply {
+                addOption("-f", formatSpec)
+                addOption("-o", outputTemplate)
+                addOption("--no-playlist")
+                addOption("--no-mtime")
+                addOption("--newline")
+                addOption("--print", "after_move:filepath")
+                if (!isAudioOnly) {
+                    addOption("--merge-output-format", "mp4")
+                    addOption("--postprocessor-args", "ffmpeg:-c copy")
+                }
+            }
+
+            val response = YoutubeDL.getInstance().execute(request, processId) { progress, eta, line ->
+                onProgress(progress, eta, line)
+            }
+
+            val finalPath = response.out
+                .lineSequence()
+                .map { it.trim() }
+                .lastOrNull { it.isNotBlank() && File(it).exists() }
+
+            finalPath?.let { File(it) }
         }
     }
 
