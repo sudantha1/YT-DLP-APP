@@ -3,6 +3,7 @@ package com.ytdlp.app.model
 data class VideoFormatItem(
     val formatId: String,
     val ext: String,
+    val width: Int,
     val height: Int,
     val fps: Int,
     val vcodec: String,
@@ -13,6 +14,16 @@ data class VideoFormatItem(
     val isVideo: Boolean get() = vcodec != "none" && vcodec.isNotBlank()
     val isAudioOnly: Boolean get() = !isVideo && acodec != "none" && acodec.isNotBlank()
     val hasBoth: Boolean get() = isVideo && acodec != "none" && acodec.isNotBlank()
+
+    val resolutionLabel: String
+        get() {
+            val shortSide = when {
+                width > 0 && height > 0 -> minOf(width, height)
+                height > 0 -> height
+                else -> 0
+            }
+            return if (shortSide > 0) "${shortSide}p" else "Video"
+        }
 
     fun readableSize(): String {
         if (fileSizeBytes <= 0L) return "Unknown size"
@@ -44,4 +55,32 @@ data class VideoMeta(
             String.format("%02d:%02d", mins, secs)
         }
     }
+}
+
+enum class DownloadStatus {
+    QUEUED,
+    DOWNLOADING,
+    MERGING,
+    COMPLETED,
+    FAILED,
+    CANCELED
+}
+
+data class DownloadTask(
+    val id: String,
+    val url: String,
+    val title: String,
+    val formatSpec: String,
+    val formatLabel: String,
+    val isAudioOnly: Boolean,
+    val progress: Float = 0f,
+    val speedOrEta: String = "Queued",
+    val status: DownloadStatus = DownloadStatus.QUEUED,
+    val outputPath: String? = null,
+    val errorMessage: String? = null
+) {
+    val isActive: Boolean
+        get() = status == DownloadStatus.QUEUED ||
+                status == DownloadStatus.DOWNLOADING ||
+                status == DownloadStatus.MERGING
 }
