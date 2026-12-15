@@ -54,4 +54,9 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.material3)
+
+    // Part 2: Coroutines & yt-dlp / FFmpeg engine
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.youtubedl.library)
+    implementation(libs.youtubedl.ffmpeg)
 }
